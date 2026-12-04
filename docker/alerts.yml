@@ -1,0 +1,56 @@
+groups:
+  - name: notification-service-alerts
+    rules:
+      - alert: NotificationApiDown
+        expr: up{job="notification-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Notification API target is unreachable"
+          description: "Prometheus cannot scrape notification-api /metrics for 1 minute."
+
+      - alert: HighProviderFailureRate
+        expr: |
+          (
+            sum(rate(delivery_attempts_total{outcome!="succeeded"}[5m]))
+            /
+            clamp_min(sum(rate(delivery_attempts_total[5m])), 1)
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High notification provider failure rate (>20%)"
+          description: "More than 20% of delivery attempts failed over the last 5 minutes."
+
+      - alert: OutboxDispatchErrors
+        expr: increase(outbox_dispatch_total{outcome=~"retry|failed"}[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox dispatcher experiencing publication errors"
+          description: "Outbox publication retries/failures exceeded 5 in the last 5 minutes."
+
+      - alert: ExcessiveDeliveryLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(delivery_latency_seconds_bucket[5m])) by (le, channel)
+          ) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Excessive delivery latency (p95 > 5s)"
+          description: "Channel delivery p95 latency exceeded 5 seconds for 5 minutes."
+
+      - alert: ProviderCircuitBreakerOpen
+        expr: provider_circuit_breaker_open == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Provider circuit breaker is OPEN"
+          description: "A notification provider circuit breaker has tripped open."

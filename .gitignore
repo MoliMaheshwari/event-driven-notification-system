@@ -19,3 +19,7 @@ venv/
 
 # Logs
 *.log
+
+# Celery Beat schedule & local databases
+celerybeat-schedule*
+*.db
